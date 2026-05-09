@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "999GXVR9J2.com.jhorrillo.log",
+        "paths": ["/plaid-oauth"]
+      },
+      {
+        "appID": "999GXVR9J2.com.jhorrillo.log.preview",
+        "paths": ["/plaid-oauth"]
+      }
+    ]
+  }
+}
