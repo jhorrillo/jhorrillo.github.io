@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Private page</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: #000020; color: #ecebe4; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; }
+  main { margin: auto; max-width: 30rem; padding: 2rem 1.5rem; text-align: center; }
+  h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .5rem; }
+  p { color: #a3a9c9; margin: .25rem 0 1rem; text-wrap: pretty; }
+  form { display: flex; gap: .5rem; }
+  input, button { font: inherit; color: inherit; padding: .55rem .7rem; border-radius: 6px; border: 1px solid rgba(160,170,220,.3); }
+  input { flex: 1; min-width: 0; background: rgba(255,255,255,.06); }
+  button { background: rgba(255,255,255,.12); cursor: pointer; padding: .55rem 1rem; }
+  input:focus-visible, button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #msg { min-height: 1.4em; margin-top: .75rem; color: #ff9aa2; }
+  #msg.quiet { color: #a3a9c9; }
+</style>
+</head>
+<body>
+<main>
+  <h1>This page is private</h1>
+  <p>Open it with the full link you were sent. If you have only the key, paste it here.</p>
+  <form id="f"><input id="k" autocomplete="off" spellcheck="false" aria-label="Key" placeholder="Key"><button>Open</button></form>
+  <div id="msg" role="status"></div>
+</main>
+<script>
+// Everything on this page is stored encrypted. The key is the part of the link after "#k=", which the browser never sends to the server.
+(() => {
+  "use strict";
+  const msg = document.getElementById("msg");
+  const say = (t, quiet) => { msg.textContent = t; msg.className = quiet ? "quiet" : ""; };
+  function bytes(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    return Uint8Array.from(atob(s + "=".repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+  }
+  async function open() {
+    const k = new URLSearchParams(location.hash.slice(1)).get("k");
+    if (!k) return;
+    if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { say("This browser is too old to open the page. Use a current Chrome, Edge, Safari or Firefox."); return; }
+    say("Opening…", true);
+    let page;
+    try {
+      const key = await crypto.subtle.importKey("raw", bytes(k), "AES-GCM", false, ["decrypt"]);
+      const res = await fetch("d/app.bin");
+      if (!res.ok) throw new Error("fetch");
+      const buf = new Uint8Array(await res.arrayBuffer());
+      const zip = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.subarray(0, 12), additionalData: new TextEncoder().encode("app.bin") }, key, buf.subarray(12));
+      page = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    } catch (e) {
+      say("The key in this link does not open the page. Check that the whole link was copied.");
+      return;
+    }
+    document.open(); document.write(page); document.close();
+  }
+  document.getElementById("f").addEventListener("submit", e => {
+    e.preventDefault();
+    const k = document.getElementById("k").value.trim().replace(/^.*[#&]k=/, "").replace(/&.*$/, "");
+    if (k) { history.replaceState(null, "", "#k=" + k); open(); }
+  });
+  window.addEventListener("hashchange", open);
+  open();
+})();
+</script>
+</body>
+</html>
